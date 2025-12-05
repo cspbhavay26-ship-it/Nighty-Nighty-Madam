@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Goodnight Puzzle — Heena</title>
+<style>
+  :root{
+    --bg1:#050617;
+    --bg2:#07112a;
+    --accent:#ffd76b;
+    --rose:#ff5f7e;
+    --text:#f7f9fb;
+  }
+  html,body{height:100%;margin:0;font-family:Inter, "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: radial-gradient(1200px 600px at 10% 10%, rgba(255,255,255,0.02), transparent),
+                linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 100%);
+    color:var(--text);
+    overflow:hidden;
+  }
+
+  /* Card */
+  .card{
+    width:920px;
+    max-width:95vw;
+    height:640px;
+    max-height:92vh;
+    border-radius:18px;
+    padding:22px;
+    box-shadow: 0 10px 40px rgba(2,6,23,0.7);
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)),
+      rgba(255,255,255,0.02);
+    position:relative;
+    overflow:hidden;
+    display:grid;
+    grid-template-columns: 1fr 420px;
+    gap:20px;
+  }
+
+  /* Left: constellation arena */
+  .arena{
+    position:relative;
+    border-radius:12px;
+    background:
+      radial-gradient(circle at 10% 10%, rgba(255,255,255,0.02), transparent),
+      linear-gradient(180deg, rgba(10,12,30,0.3), rgba(6,10,22,0.5));
+    margin:6px;
+    padding:18px;
+    overflow:hidden;
+  }
+  .arena h3{margin:0 0 8px; font-weight:600; letter-spacing:0.2px; color:#f8f7ff;}
+  .arena p{margin:0 0 12px; color:rgba(255,255,255,0.68); font-size:13px}
+
+  /* floating faint stars background */
+  .bg-stars{
+    position:absolute; inset:0; pointer-events:none;
+    background-image: radial-gradient(1px circle, rgba(255,255,255,0.18) 0%, transparent 30%);
+    background-size: 16px 16px;
+    opacity:0.06;
+    mix-blend-mode:screen;
+  }
+
+  /* draggable star nodes */
+  .targets{ position:absolute; inset:0; }
+  .target {
+    position:absolute;
+    width:14px; height:14px;
+    transform:translate(-50%,-50%);
+    border-radius:50%;
+    background:transparent;
+    border:2px dashed rgba(255,255,255,0.06);
+    display:flex;align-items:center;justify-content:center;
+    pointer-events:none;
+  }
+  .target .dot{ width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.08);}
+
+  .stars-pile{
+    position:absolute; bottom:18px; left:18px; display:flex; gap:12px; z-index:40;
+  }
+  .star-btn{
+    width:72px;height:72px;border-radius:14px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+    display:flex;align-items:center;justify-content:center; cursor:pointer;
+    user-select:none; touch-action:none;
+    box-shadow: 0 6px 18px rgba(1,3,8,0.45);
+    transition:transform .18s ease, box-shadow .18s;
+  }
+  .star-btn:active{ transform:translateY(3px) scale(.99); }
+  .star-icon{ font-size:34px; filter:drop-shadow(0 6px 10px rgba(255,180,70,0.12)); }
+
+  /* small helper */
+  .hud{ position:absolute; right:18px; top:18px; text-align:right; z-index:60;}
+  .timer{ font-weight:700; font-size:20px; color:var(--accent); }
+  .progress{ color:rgba(255,255,255,0.7); font-size:13px; }
+
+  /* Right panel */
+  .panel{
+    padding:26px; display:flex; flex-direction:column; gap:12px; align-items:center; justify-content:center;
+    text-align:center; background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent); border-radius:12px;
+  }
+  .panel h2{ margin:0; font-size:22px; letter-spacing:0.2px;}
+  .panel .subtitle{ color:rgba(255,255,255,0.7); font-size:14px; margin-top:6px;}
+  .message-box{
+    width:100%; padding:18px; border-radius:12px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);
+    min-height:140px; display:flex; align-items:center; justify-content:center; position:relative;
+    overflow:hidden;
+  }
+  .typewriter{
+    font-family: 'Segoe Script', "Brush Script MT", "Poppins", sans-serif;
+    font-size:18px; color:#fff; line-height:1.35; white-space:pre-wrap;
+    text-align:center;
+    filter: drop-shadow(0 6px 18px rgba(0,0,0,0.65));
+    opacity:0; transform:translateY(8px);
+    transition:opacity .5s ease, transform .5s ease;
+  }
+  .typewriter.show { opacity:1; transform:translateY(0); }
+
+  /* floating hearts/petals */
+  .particle-layer{ position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:50; }
+
+  .controls{ display:flex; gap:10px; margin-top:8px; }
+  .btn{ padding:10px 14px; border-radius:12px; border:0; cursor:pointer; font-weight:700; }
+  .btn-ghost{ background:transparent; color:var(--text); border:1px solid rgba(255,255,255,0.06); }
+  .btn-amber{ background:linear-gradient(180deg,#ffdd94,#ffd76b); color:#0a0910; }
+
+  /* H ❤️ constellation (reveal) */
+  .heena-svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; opacity:0; transition:opacity .6s ease; z-index:55; }
+  .heena-svg.show{ opacity:1; }
+
+  /* replay mini */
+  .replay{ position:absolute; right:18px; bottom:18px; z-index:70; }
+
+  /* small responsive */
+  @media (max-width:980px){
+    .card{ grid-template-columns: 1fr; height:88vh; }
+    .panel{ order:2; padding:18px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="card" id="card">
+  <div class="arena" id="arena">
+    <div class="hud">
+      <div class="timer" id="timer">5.00s</div>
+      <div class="progress" id="progress">0 / 5</div>
+    </div>
+
+    <h3>Create the constellation</h3>
+    <p>Drag each star to its place — light the sky for Heena ✨</p>
+
+    <div class="bg-stars"></div>
+
+    <div class="targets" id="targets-root">
+      <!-- Targets will be injected by JS -->
+    </div>
+
+    <div class="stars-pile" id="pile">
+      <!-- draggable stars -->
+    </div>
+
+    <div class="particle-layer" id="particles"></div>
+
+    <!-- Heena constellation overlay SVG -->
+    <svg class="heena-svg" id="heenaSvg" viewBox="0 0 800 520" preserveAspectRatio="xMidYMid meet">
+      <!-- H lines (animated with stroke-dasharray) -->
+      <g stroke="#ffd76b" stroke-width="6" stroke-linecap="round" fill="none">
+        <path id="h-left" d="M180 140 L180 380" stroke-linejoin="round"/>
+        <path id="h-bridge" d="M180 260 L330 260" stroke-linejoin="round"/>
+        <path id="h-right" d="M330 140 L330 380" stroke-linejoin="round"/>
+      </g>
+      <!-- heart -->
+      <g transform="translate(460,200) scale(1.1)">
+        <path id="heartPath" d="M70 40
+          C 60 0, 20 0, 20 40
+          C 20 80, 70 110, 70 140
+          C 70 110, 120 80, 120 40
+          C 120 0, 80 0, 70 40 Z" fill="#ff5f7e" />
+      </g>
+    </svg>
+
+    <div class="replay">
+      <button class="btn btn-ghost" id="btnReset" title="Reset">Reset</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Goodnight Puzzle — For Heena</h2>
+    <div class="subtitle">Complete the little constellation to unlock a special message.</div>
+
+    <div class="message-box">
+      <div class="typewriter" id="typewriter">
+        <!-- typed text appears here -->
+      </div>
+    </div>
+
+    <div style="display:flex; gap:12px; align-items:center;">
+      <div class="controls">
+        <button id="btnHint" class="btn btn-ghost">Hint ✨</button>
+        <button id="btnKiss" class="btn btn-amber">Send kiss 😘</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ========= Config ========= */
+const NUM = 5;
+const TIME_LIMIT = 5.00; // seconds to complete for extra flair
+const messageText = "Good night, Heena.\nYou’re the softest part of my day\nand the warmest part of my dreams. ♥️";
+
+/* ========= DOM ========= */
+const pile = document.getElementById('pile');
+const targetsRoot = document.getElementById('targets-root');
+const timerEl = document.getElementById('timer');
+const progressEl = document.getElementById('progress');
+const typeEl = document.getElementById('typewriter');
+const particles = document.getElementById('particles');
+const heenaSvg = document.getElementById('heenaSvg');
+const btnReset = document.getElementById('btnReset');
+const btnHint = document.getElementById('btnHint');
+const btnKiss = document.getElementById('btnKiss');
+
+/* ========= Audio via WebAudio ========= */
+let audioCtx = null;
+let ambientOsc = null;
+function ensureAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  // gentle ambient (low volume) drone started after user interaction
+  ambientOsc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  ambientOsc.type = 'sine';
+  ambientOsc.frequency.value = 110;
+  gain.gain.value = 0.0018; // very soft
+  ambientOsc.connect(gain);
+  gain.connect(audioCtx.destination);
+  ambientOsc.start();
+}
+/* quick chime */
+function chime(freq=880, dur=0.12) {
+  if (!audioCtx) ensureAudio();
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'sine';
+  o.frequency.value = freq;
+  g.gain.value = 0.0001;
+  o.connect(g);
+  g.connect(audioCtx.destination);
+  // tiny attack
+  g.gain.linearRampToValueAtTime(0.008, audioCtx.currentTime + 0.01);
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + dur);
+  o.stop(audioCtx.currentTime + dur + 0.02);
+}
+
+/* ========= Particles (hearts/petals) ========= */
+function spawnParticle(x, y){
+  const el = document.createElement('div');
+  const size = 10 + Math.random()*18;
+  el.style.position = 'absolute';
+  el.style.left = (x - size/2) + 'px';
+  el.style.top = (y - size/2) + 'px';
+  el.style.width = el.style.height = size + 'px';
+  el.style.pointerEvents = 'none';
+  el.style.opacity = 0.95;
+  const isHeart = Math.random() > 0.4;
+  if (isHeart){
+    el.innerHTML = '❤';
+    el.style.fontSize = size + 'px';
+    el.style.lineHeight = size + 'px';
+    el.style.color = `rgba(255,95,126,${0.7 + Math.random()*0.25})`;
+    el.style.textShadow = '0 6px 18px rgba(0,0,0,0.35)';
+  } else {
+    el.style.background = `rgba(255,215,107,${0.25 + Math.random()*0.5})`;
+    el.style.borderRadius = '50%';
+  }
+  particles.appendChild(el);
+  const dx = (Math.random()-0.5) * 160;
+  const dy = -120 - Math.random()*220;
+  const rot = (Math.random()-0.5)*360;
+  el.animate([
+    { transform: 'translate(0,0) rotate(0deg)', opacity:1 },
+    { transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg)`, opacity:0 }
+  ], { duration: 1800 + Math.random()*1200, easing: 'cubic-bezier(.2,.9,.3,1)' });
+  setTimeout(()=> el.remove(), 2400 + Math.random()*1200);
+}
+
+/* spawn gentle ambient particles */
+let ambientParticleTimer = null;
+function startAmbientParticles(){
+  if (ambientParticleTimer) return;
+  ambientParticleTimer = setInterval(()=>{
+    const rect = document.getElementById('card').getBoundingClientRect();
+    const x = rect.left + 60 + Math.random()*(rect.width - 120);
+    const y = rect.top + rect.height - 40 - Math.random()*80;
+    spawnParticle(x,y);
+  }, 850);
+}
+function stopAmbientParticles(){
+  clearInterval(ambientParticleTimer);
+  ambientParticleTimer = null;
+}
+
+/* ========= Targets & Stars setup ========= */
+const targetPositionsPct = [
+  {x:20, y:28},
+  {x:38, y:16},
+  {x:56, y:24},
+  {x:68, y:44},
+  {x:46, y:62},
+];
+let placedCount = 0;
+let started = false;
+let timeLeft = TIME_LIMIT;
+let timerInterval = null;
+
+/* create targets */
+targetPositionsPct.forEach((t,i)=>{
+  const el = document.createElement('div');
+  el.className = 'target';
+  el.style.left = t.x + '%';
+  el.style.top = t.y + '%';
+  el.dataset.id = i;
+  el.innerHTML = '<div class="dot"></div>';
+  targetsRoot.appendChild(el);
+});
+
+/* create draggable star buttons (pile) */
+function makeStarButton(id){
+  const el = document.createElement('div');
+  el.className = 'star-btn';
+  el.draggable = false;
+  el.dataset.id = id;
+  el.innerHTML = '<div class="star-icon">⭐</div>';
+  // accessible label
+  el.setAttribute('aria-label','star');
+  return el;
+}
+for(let i=0;i<NUM;i++){
+  const b = makeStarButton(i);
+  pile.appendChild(b);
+}
+
+/* simple helper: get bounding center of target */
+function getTargetCenter(idx){
+  const tEl = targetsRoot.querySelector(`[data-id="${idx}"]`);
+  const r = tEl.getBoundingClientRect();
+  return {x: r.left + r.width/2, y: r.top + r.height/2};
+}
+
+/* Drag and drop logic (pointer events) */
+let currentDrag = null;
+document.querySelectorAll('.star-btn').forEach(btn=>{
+  btn.addEventListener('pointerdown', startPointer);
+  btn.addEventListener('pointerup', endPointer);
+  btn.addEventListener('pointercancel', cancelPointer);
+  btn.addEventListener('touchstart', ()=>{}, {passive:true}); // avoid passive warning
+});
+function startPointer(e){
+  // ensure audio unlocked
+  ensureAudio();
+  startAmbientParticles();
+  // start ambient if not already (quiet)
+  if (!started) {
+    started = true;
+    startTimer();
+  }
+  const btn = e.currentTarget;
+  btn.setPointerCapture(e.pointerId);
+  const rect = btn.getBoundingClientRect();
+  currentDrag = {
+    el: btn,
+    id: Number(btn.dataset.id),
+    startX: e.clientX,
+    startY: e.clientY,
+    offsetX: e.clientX - rect.left,
+    offsetY: e.clientY - rect.top
+  };
+  btn.style.transition = 'transform .08s linear';
+  btn.style.position = 'fixed';
+  btn.style.zIndex = 9999;
+  moveDrag(e);
+  chime(880,0.08);
+}
+function moveDrag(e){
+  if (!currentDrag) return;
+  const el = currentDrag.el;
+  el.style.left = (e.clientX - currentDrag.offsetX) + 'px';
+  el.style.top = (e.clientY - currentDrag.offsetY) + 'px';
+  el.style.transform = 'scale(1.04)';
+}
+document.addEventListener('pointermove', (e)=>{ if (currentDrag) moveDrag(e); });
+function endPointer(e){
+  if (!currentDrag) return;
+  const dropX = e.clientX;
+  const dropY = e.clientY;
+  // find closest target not already filled
+  let best = null;
+  for(let i=0;i<NUM;i++){
+    const tCenter = getTargetCenter(i);
+    const d = Math.hypot(dropX - tCenter.x, dropY - tCenter.y);
+    if (!best || d < best.d) best = {i, d};
+  }
+  // threshold distance
+  if (best && best.d < 80 && !isTargetFilled(best.i)){
+    snapToTarget(currentDrag.el, best.i);
+  } else {
+    // return to pile
+    returnToPile(currentDrag.el);
+  }
+  currentDrag.el.releasePointerCapture(e.pointerId);
+  currentDrag = null;
+  chime(660,0.09);
+}
+function cancelPointer(e){ if (currentDrag) { returnToPile(currentDrag.el); currentDrag = null; } }
+
+function isTargetFilled(idx){
+  return !!targetsRoot.querySelector(`[data-filled="${idx}"]`);
+}
+function snapToTarget(el, idx){
+  const t = getTargetCenter(idx);
+  // animate element to exact center
+  el.style.left = (t.x - el.offsetWidth/2) + 'px';
+  el.style.top = (t.y - el.offsetHeight/2) + 'px';
+  el.style.transform = 'scale(1)';
+  el.style.pointerEvents = 'none';
+  // mark filled
+  const mark = document.createElement('div');
+  mark.dataset.filler = el.dataset.id;
+  mark.dataset.filled = idx;
+  targetsRoot.appendChild(mark);
+  placedCount++;
+  updateProgress();
+  // lock the star visually
+  el.style.opacity = 0.98;
+  el.innerHTML = '<div class="star-icon" style="transform:scale(1.02)">⭐</div>';
+  // spawn hearts
+  spawnParticle(t.x, t.y);
+  // small sparkle burst
+  for(let k=0;k<6;k++) spawnParticle(t.x + (Math.random()-0.5)*40, t.y + (Math.random()-0.5)*40);
+  // chime up
+  chime(880 + idx*60, 0.12);
+  // disable dragging for that star by removing event listeners
+  el.removeEventListener('pointerdown', startPointer);
+  el.removeEventListener('pointerup', endPointer);
+  // if all placed
+  if (placedCount === NUM) successReveal();
+}
+
+function returnToPile(el){
+  el.style.transition = 'all .36s cubic-bezier(.2,.9,.3,1)';
+  el.style.position = '';
+  el.style.left = '';
+  el.style.top = '';
+  el.style.transform = '';
+  setTimeout(()=> el.style.transition = '', 380);
+}
+
+/* Timer */
+function startTimer(){
+  timeLeft = TIME_LIMIT;
+  timerEl.textContent = timeLeft.toFixed(2) + 's';
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(()=>{
+    timeLeft -= 0.05;
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      timerEl.textContent = '0.00s';
+      // if they didn't finish, reveal still works but no 'fast' flourish
+      // show soft nudge particles
+      for(let i=0;i<8;i++){
+        const rect = document.getElementById('card').getBoundingClientRect();
+        spawnParticle(rect.left + 80 + Math.random()*(rect.width-160), rect.top + rect.height - 40 - Math.random()*80);
+      }
+    } else {
+      timerEl.textContent = timeLeft.toFixed(2) + 's';
+    }
+  }, 50);
+}
+function updateProgress(){
+  progressEl.textContent = placedCount + ' / ' + NUM;
+}
+
+/* success reveal */
+function successReveal(){
+  // stop timer
+  clearInterval(timerInterval);
+  timerEl.textContent = (timeLeft > 0 ? timeLeft.toFixed(2) + 's' : '—');
+  // play flourish
+  chime(1200,0.18);
+  chime(1000,0.12);
+  // if finished under time -> extra particles & stronger ambient
+  if (timeLeft > 0) {
+    for(let i=0;i<20;i++){
+      const rect = document.getElementById('card').getBoundingClientRect();
+      spawnParticle(rect.left + 60 + Math.random()*(rect.width-120), rect.top + rect.height - 60 - Math.random()*90);
+    }
+  }
+  // show Heena svg constellation with quick stroke draw effect
+  heenaSvg.classList.add('show');
+  animateStroke('h-left', 600);
+  animateStroke('h-bridge', 420, 140);
+  animateStroke('h-right', 600, 220);
+  // heart pop
+  const heart = document.getElementById('heartPath');
+  heart.style.transformOrigin = 'center';
+  heart.animate([{transform:'scale(0.6)'},{transform:'scale(1.06)'},{transform:'scale(1)'}], {duration:900, easing:'cubic-bezier(.2,.9,.3,1)'});
+  // reveal message with typewriter
+  setTimeout(()=> typeWriter(messageText, typeEl, 38), 420);
+  // small repeated particles
+  for(let i=0;i<14;i++){
+    setTimeout(()=> {
+      const rect = document.getElementById('card').getBoundingClientRect();
+      spawnParticle(rect.left + 40 + Math.random()*(rect.width-80), rect.top + rect.height - 40 - Math.random()*80);
+    }, 80*i);
+  }
+  // extra ambient
+  ensureAudio();
+  // ramp ambient a little for reveal
+  if (audioCtx && ambientOsc) {
+    // we can't directly change oscillator amplitude here because ambient used a connected gain with low volume earlier.
+    // (If needed: we could create a short melodic chord here.)
+    chime(660,0.16);
+  }
+}
+
+/* stroke animation helper */
+function animateStroke(id, duration = 600, delay = 0){
+  const p = document.getElementById(id);
+  const len = p.getTotalLength();
+  p.style.strokeDasharray = len;
+  p.style.strokeDashoffset = len;
+  p.style.transition = `stroke-dashoffset ${duration}ms cubic-bezier(.22,.9,.3,1) ${delay}ms`;
+  setTimeout(()=> p.style.strokeDashoffset = '0', 20);
+}
+
+/* Typewriter effect (handwriting-ish) */
+function typeWriter(text, targetEl, speed=40){
+  targetEl.textContent = '';
+  targetEl.classList.add('show');
+  let i=0;
+  const chars = Array.from(text);
+  function step(){
+    if (i < chars.length) {
+      targetEl.textContent += chars[i];
+      i++;
+      // occasional tiny 'ink' sound
+      if (Math.random() > 0.72) chime(880 + Math.random()*220, 0.03);
+      setTimeout(step, speed + (Math.random()*10 - 5));
+    }
+  }
+  step();
+}
+
+/* hint button -> pulse an unfilled target */
+btnHint.addEventListener('click', ()=>{
+  // find first empty target
+  for(let i=0;i<NUM;i++){
+    if (!isTargetFilled(i)){
+      const t = targetsRoot.querySelector(`[data-id="${i}"]`);
+      t.animate([{transform:'scale(1)'},{transform:'scale(1.18)'},{transform:'scale(1)'}], {duration:700, easing:'cubic-bezier(.2,.9,.3,1)'});
+      spawnParticle(t.getBoundingClientRect().left + 10, t.getBoundingClientRect().top + 10);
+      chime(720, 0.07);
+      break;
+    }
+  }
+});
+
+/* kiss button -> little burst and tiny message */
+btnKiss.addEventListener('click', ()=>{
+  const rect = document.getElementById('card').getBoundingClientRect();
+  for(let i=0;i<10;i++){
+    setTimeout(()=> spawnParticle(rect.left + rect.width/2 + (Math.random()-0.5)*120, rect.top + rect.height/2 + (Math.random()-0.5)*80), i*60);
+  }
+  chime(1100,0.12);
+});
+
+/* reset */
+btnReset.addEventListener('click', resetAll);
+function resetAll(){
+  // clear filled markers
+  document.querySelectorAll('[data-filled]').forEach(n => n.remove());
+  // reset stars back to pile (remove inline style)
+  document.querySelectorAll('.star-btn').forEach((s, idx)=>{
+    s.style.position = '';
+    s.style.left = '';
+    s.style.top = '';
+    s.style.transform = '';
+    s.style.pointerEvents = '';
+    s.style.opacity = 1;
+    // re-attach pointer handlers (in case removed)
+    s.addEventListener('pointerdown', startPointer);
+    s.addEventListener('pointerup', endPointer);
+    s.addEventListener('pointercancel', cancelPointer);
+  });
+  placedCount = 0;
+  updateProgress();
+  timeLeft = TIME_LIMIT;
+  timerEl.textContent = timeLeft.toFixed(2) + 's';
+  clearInterval(timerInterval);
+  started = false;
+  // hide message + particles + heena svg
+  typeEl.textContent = '';
+  typeEl.classList.remove('show');
+  heenaSvg.classList.remove('show');
+  // clear particles quickly
+  particles.innerHTML = '';
+  chime(520,0.08);
+}
+
+/* start quiet ambient players on first user interaction (safely) */
+['pointerdown','touchstart','click'].forEach(evt=>{
+  document.addEventListener(evt, function initAudioOnce(){
+    ensureAudio();
+    startAmbientParticles();
+    document.removeEventListener(evt, initAudioOnce);
+  }, {passive:true});
+});
+
+/* initial progress */
+updateProgress();
+
+/* small accessibility: keyboard hint to reset */
+document.addEventListener('keydown', (e)=>{
+  if (e.key === 'r') resetAll();
+});
+
+/* tidy up on unload */
+window.addEventListener('unload', ()=> {
+  if (audioCtx) audioCtx.close();
+});
+</script>
